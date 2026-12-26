@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>InkSense | Handwriting recognition</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+:root{--bg:#060918;--fg:#e9edff;--mut:#98a2c8;--line:#7b8cff2e;--glass:#141b3a80;--blue:#4c6fff;--vio:#9a5cff;--cy:#4be1ec}
+.light{--bg:#f3f5fd;--fg:#10163a;--mut:#4d577f;--line:#3b4cc033;--glass:#ffffffb8;--cy:#0b7f95}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{font:300 16px/1.7 Sora,system-ui,sans-serif;color:var(--fg);background:var(--bg) linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 56px}
+h1,h2,h3{font-weight:700;line-height:1.15;letter-spacing:-.03em}h1{font-size:clamp(2.4rem,6vw,4.6rem)}h2{font-size:clamp(1.8rem,4vw,2.8rem);margin-bottom:12px}
+p{color:var(--mut);max-width:65ch}a{color:inherit;text-decoration:none}svg.lucide{width:20px;height:20px;vertical-align:-4px;color:var(--cy)}
+nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:20px;align-items:center;padding:14px 5vw;background:var(--glass);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav b{margin-right:auto;font-size:1.2rem}nav a.on{color:var(--cy);border-bottom:2px solid}
+button,.btn{font:500 .95rem Sora,sans-serif;color:var(--fg);background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:10px 18px;cursor:pointer;transition:.2s}
+button:hover,.btn:hover{transform:translateY(-2px);box-shadow:0 6px 24px #4c6fff55}:focus-visible{outline:2px solid var(--cy);outline-offset:3px}
+button:disabled{opacity:.45;cursor:not-allowed}.pri{background:linear-gradient(110deg,var(--blue),var(--vio));color:#fff;border:0}
+section{padding:90px 5vw;max-width:1300px;margin:auto}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:40px;align-items:center}
+.panel{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:22px}.row{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0;align-items:center}
+#pad{width:100%;aspect-ratio:1;background:#02040c;border:1px solid var(--cy);box-shadow:0 0 30px #4be1ec33;border-radius:10px;touch-action:none;cursor:crosshair;display:block}
+.wrap{position:relative}#hint{position:absolute;inset:0;display:grid;place-items:center;color:#7780a8;pointer-events:none}#hint[hidden]{display:none}
+.scan:after{content:"";position:absolute;left:0;right:0;height:3px;background:#4be1ec;box-shadow:0 0 20px #4be1ec;animation:scan 1s infinite alternate}@keyframes scan{from{top:0}to{top:99%}}
+#big{font-size:7rem;font-weight:700;line-height:1.1}.bar{display:grid;grid-template-columns:24px 1fr 60px;gap:10px;align-items:center}.bar i{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--cy));transition:width .8s}
+img.pv,#proc{width:96px;height:96px;object-fit:contain;background:#000;border:1px solid var(--line);image-rendering:pixelated}
+#samples button{padding:4px 0;width:36px}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;margin-top:30px}.list div{border-top:1px solid var(--line);padding-top:14px;transition:.3s}.list div:hover{border-color:var(--cy)}
+.flow{display:flex;flex-wrap:wrap;gap:30px 26px;margin-top:30px}.flow div{position:relative;border:1px solid var(--line);border-radius:8px;padding:12px;width:170px;background:var(--glass);font-size:.82rem}
+.flow div:not(:last-child):after{content:"";position:absolute;left:100%;top:50%;width:26px;height:2px;background:linear-gradient(90deg,transparent,var(--cy),transparent);animation:flow 1.6s infinite}@keyframes flow{from{opacity:.1}50%{opacity:1}to{opacity:.1}}
+svg.art{width:100%}.art path{stroke-dasharray:8;animation:dash 1.5s linear infinite}@keyframes dash{to{stroke-dashoffset:-32}}
+.rv{opacity:0;transform:translateY(20px);transition:.7s}.rv.in{opacity:1;transform:none}
+#intro,.shard{position:fixed;inset:0;z-index:20;background:radial-gradient(circle,#111a45,#02030a 70%)}
+#intro{display:grid;place-content:center;justify-items:center;text-align:center;color:#e9edff;overflow:hidden;perspective:800px}
+#intro canvas,#intro>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#name{font-size:clamp(2.6rem,11vw,8rem);text-shadow:0 0 35px #7a6bff}#name span{display:inline-block;animation:drop 1s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes drop{from{opacity:0;transform:translateY(-70vh) rotateX(90deg)}}
+.in1{animation:up .9s both;position:relative;color:#b9c2ee;margin:auto}@keyframes up{from{opacity:0;transform:scale(.85)}}
+#skip{position:absolute;right:20px;bottom:20px;color:#fff}
+.shard{pointer-events:none;border:0;opacity:.95;transition:transform 1.3s cubic-bezier(.5,0,.2,1),opacity 1.3s;box-shadow:inset 0 0 90px #8fb4ff66}
+footer{border-top:1px solid var(--line);padding:40px 5vw;display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:opacity .4s!important;scroll-behavior:auto!important}.rv{opacity:1;transform:none}}
+</style></head><body>
+<div id="intro"><canvas id="dust"></canvas><h1 id="name" aria-label="ABHISHEK"></h1>
+<p class="in1" style="animation-delay:1.6s">AI and machine learning project</p><h2 class="in1" style="animation-delay:2.3s;font-size:3rem">InkSense</h2>
+<p class="in1" style="animation-delay:2.8s"><em>Every Stroke Tells a Story.</em><br>An Intelligent Handwritten Character Recognition Experience</p>
+<p class="in1" style="animation-delay:3.2s">↓</p><button id="skip">Skip intro</button></div>
+<nav><b><i data-lucide="pen-tool"></i> InkSense</b><a href="#home">Home</a><a href="#how">How It Works</a><a href="#lab">Recognition Lab</a><a href="#tech">Technology</a><a href="#about">About Project</a><a class="btn pri" href="#lab">Launch Lab</a><button id="theme" aria-label="Switch dark or light theme"><i data-lucide="sun-moon"></i></button></nav>
+<section id="home" class="two"><div><h1>Turn Handwriting Into Intelligence.</h1><p style="margin-top:20px">Experience the power of artificial intelligence and computer vision through an interactive handwritten character recognition system. Draw, upload, and discover how machines understand handwritten characters.</p><div class="row"><a class="btn pri" href="#lab">Explore Recognition Lab</a><a class="btn" href="#tech">Discover the Technology</a></div></div>
+<svg class="art" viewBox="0 0 400 260" role="img" aria-label="A handwritten A passing through a neural network"><path d="M20 210Q55 70 80 40Q100 90 125 210M45 150Q80 135 112 147" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><g stroke="#4c6fff" fill="none"><path d="M140 130L210 60L280 130L210 200ZM140 130H280M210 60V200"/></g><g fill="#4be1ec"><circle cx="140" cy="130" r="7"/><circle cx="210" cy="60" r="7"/><circle cx="210" cy="130" r="7"/><circle cx="210" cy="200" r="7"/><circle cx="280" cy="130" r="7"/></g><text x="290" y="175" font-size="130" font-weight="700" fill="#9a5cff">A</text></svg></section>
+<section id="how" class="rv"><h2>How it works</h2><div class="list">
+<div><i data-lucide="pencil"></i><h3>1. Input</h3><p>Write or upload a handwritten character.</p></div>
+<div><i data-lucide="crop"></i><h3>2. Processing</h3><p>Image processing prepares the handwritten input for the neural network.</p></div>
+<div><i data-lucide="scan-eye"></i><h3>3. Recognition</h3><p>The CNN analyzes the extracted features and predicts the most likely character.</p></div></div></section>
+<section id="lab"><h2>The Recognition Lab</h2><p>Your handwriting. Our intelligence. Real-time recognition.</p>
+<div class="row panel"><span id="ms" role="status">Looking for model/weights.bin…</span><label>Load weights file <input type="file" id="wf" accept=".bin"></label></div>
+<div class="two" style="align-items:start"><div class="panel"><div class="wrap" id="wrap"><canvas id="pad" width="400" height="400" aria-label="Drawing canvas"></canvas><div id="hint">Write a character here</div></div>
+<div class="row"><label>Brush <input type="range" id="size" min="8" max="44" value="22"></label><button id="undo">Undo</button><button id="redo">Redo</button><button id="clear">Clear</button></div>
+<div class="row"><label>Upload PNG or JPG <input type="file" id="up" accept="image/png,image/jpeg"></label><img class="pv" id="prev" alt="Upload preview" hidden><button id="rm" hidden>Remove image</button></div>
+<button class="pri" id="go" disabled style="width:100%">Recognize Character</button></div>
+<div class="panel" aria-live="polite"><h3>Result</h3><div id="big">?</div><p id="st">Draw or upload a character, then recognize it.</p><div id="bars"></div><div class="row"><figure>Input<br><img class="pv" id="inp" alt="Input"></figure><figure>Processed 28×28<br><canvas id="proc" width="28" height="28"></canvas></figure></div>
+<h3>Session history</h3><div id="hist" class="row"></div><button id="ch">Clear history</button></div></div>
+<h3 style="margin-top:30px">Sample characters</h3><p>Font-rendered samples, not real handwriting.</p><div class="row" id="samples"></div></section>
+<section id="tech" class="rv"><h2>The Intelligence Behind InkSense</h2><div class="list" id="tl"></div>
+<h2 style="margin-top:70px">Model architecture</h2><div class="flow" id="flow"></div></section>
+<section id="about" class="rv two"><div><h2>About InkSense</h2><p>InkSense is an intelligent handwritten character recognition project that demonstrates how artificial intelligence and deep learning can interpret handwritten characters. It uses image processing to prepare inputs and a Convolutional Neural Network to classify them, so you can explore how machines recognize handwritten digits and alphabets.</p></div><div class="panel"><h3>Developed by Abhishek</h3><p>Exploring the intersection of artificial intelligence, machine learning, and computer vision.</p></div></section>
+<footer><div><b>InkSense</b><p>Every Stroke Tells a Story.<br>Developed by Abhishek.</p></div><div class="row"><a href="#home">Home</a><a href="#lab">Recognition Lab</a><a href="#tech">Technology</a><a href="#about">About</a></div><p>© 2026 InkSense. Academic Project.</p></footer>
+<script>
+const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const CH='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+window.lucide&&lucide.createIcons();
+// intro
+[...'ABHISHEK'].forEach((c,i)=>{const s=document.createElement('span');s.textContent=c;s.style.animationDelay=.3+i*.1+'s';$('#name').append(s)});
+const d=$('#dust'),dx=d.getContext('2d');d.width=innerWidth;d.height=innerHeight;
+const P=Array.from({length:50},()=>[Math.random()*d.width,Math.random()*d.height]);
+(function tick(){if(!d.isConnected)return;dx.clearRect(0,0,d.width,d.height);dx.fillStyle='#8aa4ff77';P.forEach(p=>{if(!calm)p[1]=(p[1]+.3)%d.height;dx.fillRect(p[0],p[1],2,2)});requestAnimationFrame(tick)})();
+document.body.style.overflow='hidden';let done=false;
+function end(){if(done)return;done=true;const I=$('#intro'),open=()=>{I.remove();document.body.style.overflow=''};
+if(calm){I.style.transition='opacity .5s';I.style.opacity=0;return setTimeout(open,500)}
+const pts=[[0,0],[38,0],[72,0],[100,0],[100,45],[100,100],[64,100],[30,100],[0,100],[0,55]],c=[52,48];
+I.insertAdjacentHTML('beforeend','<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+pts.map(p=>`<path d="M${c}L${(c[0]+p[0])/2+3} ${(c[1]+p[1])/2-2}L${p}" fill="none" stroke="#cfe0ff" stroke-width=".15"/>`).join('')+'</svg>');
+setTimeout(()=>{const S=pts.map((p,i)=>{const q=pts[(i+1)%pts.length],e=document.createElement('div');e.className='shard';e.style.clipPath=`polygon(${c[0]}% ${c[1]}%,${p[0]}% ${p[1]}%,${q[0]}% ${q[1]}%)`;document.body.append(e);return[e,(p[0]+q[0])/2-c[0],(p[1]+q[1])/2-c[1]]});open();
+document.body.animate([{filter:'brightness(1.8)'},{filter:'none'}],500);
+setTimeout(()=>S.forEach(([e,x,y])=>{e.style.transform=`perspective(900px) translate3d(${x*1.6}vw,${y*1.6}vh,120px) rotateX(${y/2}deg) rotateY(${-x/2}deg)`;e.style.opacity=0}),40);
+setTimeout(()=>S.forEach(s=>s[0].remove()),1500)},700)}
+$('#skip').onclick=end;setTimeout(end,5000);
+// canvas
+const pad=$('#pad'),g=pad.getContext('2d',{willReadFrequently:true});let undo=[],redo=[],down=false,upload=null,model=null,busy=false;
+const snap=()=>g.getImageData(0,0,400,400),save=()=>{undo.push(snap());if(undo.length>40)undo.shift();redo=[]};
+const wipe=()=>{g.fillStyle='#000';g.fillRect(0,0,400,400)};wipe();
+const pos=e=>{const r=pad.getBoundingClientRect();return[(e.clientX-r.left)*400/r.width,(e.clientY-r.top)*400/r.height]};
+function line(a,b){g.strokeStyle='#fff';g.lineCap=g.lineJoin='round';g.lineWidth=$('#size').value;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}
+let last;pad.onpointerdown=e=>{removeUpload();save();down=true;pad.setPointerCapture(e.pointerId);last=pos(e);line(last,last);$('#hint').hidden=true};
+pad.onpointermove=e=>{if(down){const p=pos(e);line(last,p);last=p}};pad.onpointerup=pad.onpointercancel=()=>down=false;
+const step=(a,b)=>{if(a.length){b.push(snap());g.putImageData(a.pop(),0,0);$('#hint').hidden=true}};
+$('#undo').onclick=()=>step(undo,redo);$('#redo').onclick=()=>step(redo,undo);
+$('#clear').onclick=()=>{save();wipe();removeUpload();$('#hint').hidden=false};
+function removeUpload(){upload=null;$('#up').value='';$('#prev').hidden=$('#rm').hidden=true}
+$('#rm').onclick=removeUpload;
+$('#up').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!/png|jpeg/.test(f.type))return $('#st').textContent='Choose a PNG or JPG image.';const i=new Image;i.onload=()=>{upload=i;$('#prev').src=i.src;$('#prev').hidden=$('#rm').hidden=false};i.onerror=()=>$('#st').textContent='That image could not be read.';i.src=URL.createObjectURL(f)};
+[...CH].forEach(c=>{const b=document.createElement('button');b.textContent=c;b.onclick=()=>{save();removeUpload();wipe();g.fillStyle='#fff';g.font='280px "Comic Sans MS",cursive';g.textAlign='center';g.textBaseline='middle';g.fillText(c,200,215);$('#hint').hidden=true;pad.scrollIntoView({block:'center'})};$('#samples').append(b)});
+// preprocessing, matches train_model.py
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d',{willReadFrequently:true})]}
+function preprocess(src){const[c,x]=canvas(400,400),w=src.width,h=src.height,s=400/Math.max(w,h);x.fillStyle=upload?'#fff':'#000';x.fillRect(0,0,400,400);x.drawImage(src,(400-w*s)/2,(400-h*s)/2,w*s,h*s);
+const im=x.getImageData(0,0,400,400),a=im.data,gray=[];for(let i=0;i<a.length;i+=4)gray.push(.299*a[i]+.587*a[i+1]+.114*a[i+2]);
+// background level = median of the source's border
+const[,t]=canvas(32,32);t.fillStyle='#fff';t.fillRect(0,0,32,32);t.drawImage(src,0,0,32,32);const q=t.getImageData(0,0,32,32).data,edge=[];for(let i=0;i<1024;i++)if(i<32||i>991||i%32<1||i%32>30)edge.push((q[i*4]+q[i*4+1]+q[i*4+2])/3);edge.sort((m,n)=>m-n);const bg=upload?edge[edge.length>>1]:0;
+if(upload){x.fillStyle=`rgb(${bg},${bg},${bg})`;x.fillRect(0,0,400,400);x.drawImage(src,(400-w*s)/2,(400-h*s)/2,w*s,h*s);const n=x.getImageData(0,0,400,400).data;for(let i=0;i<gray.length;i++)gray[i]=.299*n[i*4]+.587*n[i*4+1]+.114*n[i*4+2]}
+const ink=gray.map(v=>Math.abs(v-bg)),max=ink.reduce((m,v)=>Math.max(m,v),0);let x0=400,y0=400,x1=-1,y1=-1;
+ink.forEach((v,i)=>{let n=max?v*255/max:0;if(n<60||max<40)n=0;a[i*4]=a[i*4+1]=a[i*4+2]=n;a[i*4+3]=255;if(n){const X=i%400,Y=i/400|0;x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y)}});
+if(x1<0)return null;const W=x1-x0+1,H=y1-y0+1,m=new Float32Array(W*H);for(let y=0;y<H;y++)for(let X=0;X<W;X++)m[y*W+X]=a[((y0+y)*400+x0+X)*4];
+// thicken thin strokes so they survive shrinking
+const at=(X,y)=>X<0||y<0||X>=W||y>=H?0:m[y*W+X],edges=[];let area=0;for(let y=0;y<H;y++)for(let X=0;X<W;X++)if(at(X,y)){area++;if(!at(X-1,y)||!at(X+1,y)||!at(X,y-1)||!at(X,y+1))edges.push([X,y])}
+const r=Math.max(0,Math.round((Math.max(W,H)*.1-2*area/edges.length)/2)),w2=W+2*r,h2=H+2*r,t2=new Float32Array(w2*h2);for(let y=0;y<H;y++)for(let X=0;X<W;X++)t2[(y+r)*w2+X+r]=m[y*W+X];
+for(const[X,y]of edges)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r){const p=(y+r+j)*w2+X+r+i;t2[p]=Math.max(t2[p],m[y*W+X])}
+const k=20/Math.max(w2,h2),nw=Math.max(1,Math.round(w2*k)),nh=Math.max(1,Math.round(h2*k)),px=shrink(shrink(t2,w2,h2,nw,true),h2,nw,nh,false),[o,ox]=canvas(28,28),out=ox.createImageData(28,28),left=(28-nw)>>1,top=(28-nh)>>1;
+for(let i=3;i<out.data.length;i+=4)out.data[i]=255;
+for(let y=0;y<nh;y++)for(let X=0;X<nw;X++){const p=((y+top)*28+X+left)*4;out.data[p]=out.data[p+1]=out.data[p+2]=px[y*nw+X]}
+ox.putImageData(out,0,0);return o}
+// same triangle filter as Pillow's bilinear resize; works along rows, then transposes the result back
+function shrink(src,len,lines,n,transpose){const res=new Float32Array(n*lines),scale=len/n,f=Math.max(scale,1);for(let i=0;i<n;i++){const c=(i+.5)*scale,lo=Math.max(0,Math.floor(c-f)),hi=Math.min(len,Math.ceil(c+f));for(let l=0;l<lines;l++){let sum=0,tw=0;for(let j=lo;j<hi;j++){const w=Math.max(0,1-Math.abs((j+.5-c)/f));sum+=w*(transpose?src[l*len+j]:src[j*lines+l]);tw+=w}res[transpose?l*n+i:i*lines+l]=sum/tw}}return res}
+// model
+function build(){const L=tf.layers;return tf.sequential({layers:[L.conv2d({inputShape:[28,28,1],filters:32,kernelSize:3,activation:'relu'}),L.maxPooling2d({poolSize:2}),L.conv2d({filters:64,kernelSize:3,activation:'relu'}),L.maxPooling2d({poolSize:2}),L.flatten(),L.dense({units:256,activation:'relu'}),L.dropout({rate:.3}),L.dense({units:62,activation:'softmax'})]})}
+function load(buf){try{const m=build(),shapes=m.getWeights().map(w=>w.shape),total=shapes.reduce((n,s)=>n+s.reduce((p,v)=>p*v),0);if(buf.byteLength!==total*4)throw Error('file size does not match this model');const f=new Float32Array(buf);let o=0;const W=shapes.map(s=>{const n=s.reduce((p,v)=>p*v),t=tf.tensor(f.slice(o,o+=n),s);return t});m.setWeights(W);tf.dispose(W);model=m;$('#ms').textContent='Model ready: 62 classes (0–9, A–Z, a–z).';$('#go').disabled=false}catch(e){$('#ms').textContent='Model not loaded: '+e.message}}
+const missing=()=>$('#ms').textContent='No trained model yet. Run train_model.py, then reload or choose model/weights.bin.';
+if(window.tf){fetch('model/weights.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(load).catch(missing);$('#wf').onchange=e=>e.target.files[0]?.arrayBuffer().then(load)}else $('#ms').textContent='TensorFlow.js did not load. Check your internet connection.';
+$('#go').onclick=async()=>{if(busy)return;const src=upload||pad,o=preprocess(src);if(!o){$('#big').textContent='?';$('#bars').innerHTML='';return $('#st').textContent='No character found. Draw or upload a clearer one.'}
+busy=true;$('#go').disabled=true;$('#st').textContent='Analyzing handwriting...';$('#wrap').classList.add('scan');
+try{$('#inp').src=upload?upload.src:pad.toDataURL();$('#proc').getContext('2d').drawImage(o,0,0);await new Promise(r=>setTimeout(r,500));
+const out=tf.tidy(()=>model.predict(tf.browser.fromPixels(o,1).toFloat().div(255).expandDims(0))),p=await out.data();out.dispose();
+const top=[...p].map((v,i)=>[CH[i],v*100]).sort((a,b)=>b[1]-a[1]).slice(0,4);
+$('#big').textContent=top[0][0];$('#st').textContent=(top[0][1]<50?'Low confidence: write larger and clearer. ':'Recognized. ')+'Confidence '+top[0][1].toFixed(1)+'%. Alternatives below.';
+$('#bars').innerHTML=top.map(([c,v])=>`<div class="bar"><b>${c}</b><span><i style="display:block;width:${v}%"></i></span><span>${v.toFixed(1)}%</span></div>`).join('');
+const h=document.createElement('span');h.className='btn';h.textContent=`${top[0][0]} ${top[0][1].toFixed(0)}%`;$('#hist').prepend(h)}catch(e){$('#st').textContent='Recognition failed: '+e.message}
+busy=false;$('#go').disabled=false;$('#wrap').classList.remove('scan')};
+$('#ch').onclick=()=>$('#hist').innerHTML='';
+$('#theme').onclick=()=>document.body.parentElement.classList.toggle('light');
+$('#tl').innerHTML=[['code','Python','Model development'],['layers','NumPy','CNN training, written from scratch'],['network','CNN','Character classification'],['image','Canvas API and Pillow','Image processing (used here in place of OpenCV)'],['hash','MNIST','Handwritten digit dataset'],['type','EMNIST','Handwritten letters and digits'],['globe','TensorFlow.js','Inference in your browser']].map(([i,n,t])=>`<div><i data-lucide="${i}"></i><h3>${n}</h3><p>${t}</p></div>`).join('');window.lucide&&lucide.createIcons();
+$('#flow').innerHTML=['Input image|Drawing or upload','Preprocessing|Crop, centre, 28×28','Convolution|32 filters, 3×3','ReLU|Keeps positive signals','Pooling|Halves the size','Convolution + ReLU|64 filters, 3×3','Pooling|Halves again','Flatten|One long vector','Dense|256 units, ReLU','Softmax|62 probabilities','Prediction|Most likely character'].map(s=>{const[a,b]=s.split('|');return`<div><b>${a}</b><br>${b}</div>`}).join('');
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');all('nav a[href^="#"]:not(.btn)').forEach(a=>a.classList.toggle('on',a.hash==='#'+e.target.id))}}),{rootMargin:'-30% 0px -55%'});all('section').forEach(s=>io.observe(s));
+</script></body></html>
